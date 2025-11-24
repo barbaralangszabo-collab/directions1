@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Easy Directions Tutor</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'primary-blue': '#4F46E5',
+                        'correct-green': '#10B981',
+                        'wrong-red': '#F87171',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* General body styling for aesthetics */
+        body {
+            background-color: #f3f4f6;
+            min-height: 100vh;
+        }
+        /* Custom styles for the map visualization */
+        .map-icon {
+            font-size: 3rem;
+            line-height: 1;
+        }
+    </style>
+</head>
+<body class="font-sans flex items-center justify-center p-4">
+
+    <div id="app" class="w-full max-w-md bg-white shadow-2xl rounded-xl p-6 md:p-8 space-y-6">
+
+        <h1 class="text-3xl font-bold text-center text-primary-blue mb-2">
+            🧭 Direction Fun!
+        </h1>
+        <p class="text-center text-gray-600 text-sm">
+            Level A1 English Practice
+        </p>
+
+        <!-- Scenario Card -->
+        <div class="bg-indigo-50 border-l-4 border-primary-blue rounded-lg p-5">
+            <p id="scenario-text" class="text-xl font-semibold text-gray-800 mb-4 leading-relaxed">
+                Loading Scenario...
+            </p>
+            <div id="visual-cue" class="text-center my-4">
+                <!-- Simple visual cues will be injected here (e.g., arrows) -->
+            </div>
+        </div>
+
+        <!-- Feedback & Score -->
+        <div class="flex justify-between items-center text-lg font-medium">
+            <p id="score" class="text-gray-700">Score: 0</p>
+            <p id="feedback" class="font-bold"></p>
+        </div>
+
+        <!-- Options Container -->
+        <div id="options-container" class="grid grid-cols-2 gap-4">
+            <!-- Buttons will be injected here -->
+        </div>
+
+        <!-- Hint/Next Button -->
+        <div class="flex justify-center space-x-4">
+            <button id="hint-button" class="px-4 py-2 bg-yellow-500 text-white font-semibold rounded-lg shadow-md hover:bg-yellow-600 transition duration-150">
+                Need a Hint?
+            </button>
+            <button id="next-button" class="px-6 py-3 bg-primary-blue text-white font-bold rounded-lg shadow-lg hover:bg-indigo-600 transition duration-150 transform hover:scale-105" style="display: none;">
+                Next Question
+            </button>
+        </div>
+
+        <!-- Hint Display -->
+        <p id="hint-display" class="text-sm text-center text-yellow-700 bg-yellow-100 p-3 rounded-lg mt-4 hidden">
+            <!-- Hint text will be shown here -->
+        </p>
+    </div>
+
+    <script>
+        // Data for the direction scenarios (Expanded to 20 exercises)
+        const scenarios = [
+            {
+                // 1. Action: Turning Left
+                question: "You are walking. The post office is on the road to your left. What is the instruction?",
+                options: ["Go straight", "Turn left", "Turn right", "Next to"],
+                answer: "Turn left",
+                cue: "⬅️",
+                hint: "To change your direction and go to the left, you say: 'Turn left'."
+            },
+            {
+                // 2. Action: Turning Right
+                question: "You see the bank on the road to your right. You must go to the bank. What is the instruction?",
+                options: ["Turn right", "Go straight", "Opposite", "Stop"],
+                answer: "Turn right",
+                cue: "➡️",
+                hint: "To change your direction and go to the right, you say: 'Turn right'."
+            },
+            {
+                // 3. Action: Continuing Straight
+                question: "The map says: 'Continue for 100 meters'. What instruction is best?",
+                options: ["Turn left", "Turn right", "Go straight", "Behind"],
+                answer: "Go straight",
+                cue: "⬆️",
+                hint: "If you continue walking and do not turn, you 'Go straight'."
+            },
+            {
+                // 4. Preposition: Next to
+                question: "The cafe is *beside* the big book store. What word is best to tell the location?",
+                options: ["Opposite", "Next to", "Behind", "In front of"],
+                answer: "Next to",
+                cue: "🏠...🏨",
+                hint: "When two things are side-by-side, they are 'next to' each other."
+            },
+            {
+                // 5. Preposition: Opposite
+                question: "The police station is *on the other side of the road* from the park. What word is best?",
+                options: ["Next to", "In front of", "Opposite", "Go straight"],
+                answer: "Opposite",
+                cue: "🏡 | 🛣️ | 🌳",
+                hint: "If something is across the street from you, it is 'opposite' you."
+            },
+            {
+                // 6. Preposition: At the corner
+                question: "The bus stop is at the place where two streets meet. Where is the bus stop?",
+                options: ["Behind", "At the corner", "Opposite", "Next to"],
+                answer: "At the corner",
+                cue: "L-Shape 📐",
+                hint: "Where two streets meet is called 'the corner'."
+            },
+            {
+                // 7. Sequencing: First Right
+                question: "You walk straight. The first street you see, you turn right. You take the...",
+                options: ["Second street", "First right", "Opposite street", "Next to"],
+                answer: "First right",
+                cue: "1️⃣ ➡️",
+                hint: "If it is the first street and you turn right, it is the 'First right'."
+            },
+            {
+                // 8. Action: Go Past
+                question: "You see the hospital, but you do not stop. You must **continue** walking. What instruction is this?",
+                options: ["Stop here", "Go past the hospital", "Turn left", "Next to"],
+                answer: "Go past the hospital",
+                cue: "🏥 🚶",
+                hint: "To walk by something without stopping, you 'Go past' it."
+            },
+            {
+                // 9. Preposition: Between
+                question: "The small market is **in the middle** of the cinema and the park. Where is the market?",
+                options: ["Next to", "Behind", "Between", "Opposite"],
+                answer: "Between",
+                cue: "🎬 🛍️ 🌳",
+                hint: "When something is in the middle of two other things, it is 'between' them."
+            },
+            {
+                // 10. Action: Cross the road
+                question: "You are on this road, and the shop is on the other side. You must walk over the road. What do you do?",
+                options: ["Turn left", "Go straight", "Cross the road", "Stop"],
+                answer: "Cross the road",
+                cue: "🚶 ➡️ 🛣️",
+                hint: "To walk from one side of the street to the other, you 'Cross the road'."
+            },
+            {
+                // 11. Preposition: On the left
+                question: "The pharmacy is on the side of the street closest to your left hand. Where is the pharmacy?",
+                options: ["On the right", "In front", "On the left", "Behind"],
+                answer: "On the left",
+                cue: "👈 🏪",
+                hint: "The side of the street that is your left side is 'On the left'."
+            },
+            {
+                // 12. Preposition: On the right
+                question: "The school is on the side of the street closest to your right hand. Where is the school?",
+                options: ["On the left", "On the right", "Opposite", "Next to"],
+                answer: "On the right",
+                cue: "🏫 👉",
+                hint: "The side of the street that is your right side is 'On the right'."
+            },
+            {
+                // 13. Sequencing: Second Left
+                question: "Walk straight, then turn left at the second street. You take the...",
+                options: ["First left", "Second right", "Second left", "Go straight"],
+                answer: "Second left",
+                cue: "2️⃣ ⬅️",
+                hint: "The second street you see on the left is the 'Second left'."
+            },
+            {
+                // 14. Sequencing: Third Right
+                question: "You pass two streets on the right. You turn at the third street. You take the...",
+                options: ["First right", "Third right", "Second right", "Turn left"],
+                answer: "Third right",
+                cue: "3️⃣ ➡️",
+                hint: "After the first and second, the next one is the 'Third right'."
+            },
+            {
+                // 15. Action: Walk to
+                question: "The house is 5 minutes from here. You must go there. What is the instruction?",
+                options: ["Turn left", "Walk to the house", "Stop", "Opposite"],
+                answer: "Walk to the house",
+                cue: "🚶 ➡️ 🏡",
+                hint: "To travel on foot to a place, you 'Walk to' it."
+            },
+            {
+                // 16. Preposition: In front of
+                question: "You are outside the hotel. The bus stop is directly **facing** you. Where is the bus stop?",
+                options: ["Behind", "Next to", "In front of", "Between"],
+                answer: "In front of",
+                cue: "🧍 🚌",
+                hint: "If something is directly before you, it is 'In front of' you."
+            },
+            {
+                // 17. Preposition: Behind
+                question: "You passed the station. The station is now at your back. Where is the station?",
+                options: ["In front of", "Next to", "Behind", "Opposite"],
+                answer: "Behind",
+                cue: "🚉 🔙",
+                hint: "If something is at your back, it is 'Behind' you."
+            },
+            {
+                // 18. Action: At the traffic lights
+                question: "You must stop moving for the red color. Where are you?",
+                options: ["At the bus stop", "At the traffic lights", "At the bank", "At the corner"],
+                answer: "At the traffic lights",
+                cue: "🚦🛑",
+                hint: "Red, yellow, and green lights for cars are called 'traffic lights'."
+            },
+            {
+                // 19. Action: Keep going
+                question: "A person asks you to 'Continue moving'. What is a similar, easy phrase?",
+                options: ["Turn left", "Keep going", "Stop", "Next to"],
+                answer: "Keep going",
+                cue: "⏩ 🚶",
+                hint: "'Keep going' is another way to say 'continue straight'."
+            },
+            {
+                // 20. Preposition: Near
+                question: "The restaurant is very **close** to the park. What is the word?",
+                options: ["Far from", "Opposite", "Near", "Behind"],
+                answer: "Near",
+                cue: "📍",
+                hint: "'Near' means 'close to' or 'not far'."
+            }
+        ];
+
+        let currentScenarioIndex = 0;
+        let score = 0;
+        let currentOptions = [];
+
+        // DOM Elements
+        const scenarioTextEl = document.getElementById('scenario-text');
+        const visualCueEl = document.getElementById('visual-cue');
+        const optionsContainerEl = document.getElementById('options-container');
+        const feedbackEl = document.getElementById('feedback');
+        const scoreEl = document.getElementById('score');
+        const nextButton = document.getElementById('next-button');
+        const hintButton = document.getElementById('hint-button');
+        const hintDisplayEl = document.getElementById('hint-display');
+
+        /**
+         * Loads and displays the current scenario.
+         */
+        function loadScenario() {
+            if (currentScenarioIndex >= scenarios.length) {
+                showEndScreen();
+                return;
+            }
+
+            const scenario = scenarios[currentScenarioIndex];
+
+            // Reset UI
+            feedbackEl.textContent = '';
+            feedbackEl.className = 'font-bold';
+            nextButton.style.display = 'none';
+            hintButton.style.display = 'block';
+            hintDisplayEl.classList.add('hidden');
+            hintDisplayEl.textContent = scenario.hint;
+            optionsContainerEl.innerHTML = '';
+            optionsContainerEl.classList.remove('pointer-events-none');
+            
+            // Set Text and Visual Cue
+            scenarioTextEl.textContent = scenario.question;
+            visualCueEl.innerHTML = `<span class="map-icon text-primary-blue">${scenario.cue}</span>`;
+
+            // Create Option Buttons
+            scenario.options.forEach(option => {
+                const button = document.createElement('button');
+                button.textContent = option;
+                button.className = 'option-button px-4 py-3 text-lg font-semibold rounded-lg shadow-md bg-white text-primary-blue border-2 border-primary-blue transition duration-150 hover:bg-primary-blue hover:text-white active:scale-95';
+                button.onclick = () => checkAnswer(option, scenario.answer, button);
+                optionsContainerEl.appendChild(button);
+            });
+        }
+
+        /**
+         * Checks the user's selected answer against the correct answer.
+         * @param {string} selectedOption - The option selected by the user.
+         * @param {string} correctAnswer - The correct answer.
+         * @param {HTMLElement} button - The button element that was clicked.
+         */
+        function checkAnswer(selectedOption, correctAnswer, button) {
+            // Disable all buttons after selection
+            optionsContainerEl.classList.add('pointer-events-none');
+            
+            // Get all buttons to update them
+            const allButtons = document.querySelectorAll('.option-button');
+            allButtons.forEach(btn => {
+                btn.classList.remove('hover:bg-primary-blue', 'hover:text-white', 'border-primary-blue');
+                btn.classList.add('opacity-50');
+            });
+
+            if (selectedOption === correctAnswer) {
+                // Correct Answer
+                score++;
+                scoreEl.textContent = `Score: ${score}`;
+                feedbackEl.textContent = "Correct! Well done.";
+                feedbackEl.classList.add('text-correct-green');
+                
+                // Highlight correct button
+                button.classList.remove('bg-white', 'opacity-50');
+                button.classList.add('bg-correct-green', 'text-white', 'shadow-xl');
+
+            } else {
+                // Wrong Answer
+                feedbackEl.textContent = "Wrong. Try the hint next time.";
+                feedbackEl.classList.add('text-wrong-red');
+
+                // Highlight wrong button
+                button.classList.remove('bg-white', 'opacity-50');
+                button.classList.add('bg-wrong-red', 'text-white', 'shadow-xl');
+
+                // Highlight correct button (for learning)
+                allButtons.forEach(btn => {
+                    if (btn.textContent === correctAnswer) {
+                        btn.classList.remove('bg-white', 'opacity-50');
+                        btn.classList.add('bg-correct-green', 'text-white', 'border-correct-green', 'shadow-xl');
+                    }
+                });
+            }
+
+            // Show next button and hide hint button
+            nextButton.style.display = 'block';
+            hintButton.style.display = 'none';
+        }
+
+        /**
+         * Moves to the next question.
+         */
+        function nextQuestion() {
+            currentScenarioIndex++;
+            loadScenario();
+        }
+
+        /**
+         * Displays the hint for the current scenario.
+         */
+        function showHint() {
+            hintDisplayEl.classList.remove('hidden');
+            hintButton.style.display = 'none'; // Only one hint per question
+        }
+
+        /**
+         * Shows the end of the quiz screen.
+         */
+        function showEndScreen() {
+            optionsContainerEl.innerHTML = '';
+            nextButton.style.display = 'none';
+            hintButton.style.display = 'none';
+            hintDisplayEl.classList.add('hidden');
+            visualCueEl.innerHTML = '🎉🥳';
+
+            scenarioTextEl.textContent = `Quiz Finished! Your final score is ${score} out of ${scenarios.length}.`;
+            scenarioTextEl.classList.remove('text-xl'); // Remove old text size
+            scenarioTextEl.classList.add('text-center', 'text-2xl');
+            
+            feedbackEl.textContent = 'Great job practicing your English directions!';
+            feedbackEl.classList.remove('text-wrong-red', 'text-correct-green');
+            feedbackEl.classList.add('text-primary-blue');
+
+            const restartButton = document.createElement('button');
+            restartButton.textContent = 'Start Again';
+            restartButton.className = 'w-full px-6 py-3 bg-primary-blue text-white font-bold rounded-lg shadow-lg hover:bg-indigo-600 transition duration-150 transform hover:scale-105 mt-6';
+            restartButton.onclick = () => {
+                currentScenarioIndex = 0;
+                score = 0;
+                scoreEl.textContent = 'Score: 0';
+                scenarioTextEl.classList.remove('text-2xl'); // Clean up end screen text size
+                scenarioTextEl.classList.add('text-xl');
+                loadScenario();
+            };
+            optionsContainerEl.appendChild(restartButton);
+        }
+
+        // Attach event listeners
+        document.addEventListener('DOMContentLoaded', () => {
+            nextButton.addEventListener('click', nextQuestion);
+            hintButton.addEventListener('click', showHint);
+            loadScenario();
+        });
+    </script>
+</body>
+</html>
